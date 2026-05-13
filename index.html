@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChemCraft Studio - 3D Molecular Visualization</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="h-screen flex flex-col">
+
+    <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-6 z-20 shadow-sm">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center text-green-700">
+                <i class="fa-solid fa-flask text-xl"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold text-gray-800 leading-none">ChemCraft Studio</h1>
+                <p class="text-xs text-gray-500 mt-1">Explore chemistry at the atomic level</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-4">
+            <div class="flex gap-6 text-sm font-medium text-gray-600">
+                <button data-feature="gallery" onclick="openFeature('gallery')" class="top-nav-item hover:text-green-700 transition flex items-center gap-2"><i class="fa-regular fa-images"></i> Gallery</button>
+                <button data-feature="library" onclick="openFeature('library')" class="top-nav-item hover:text-green-700 transition flex items-center gap-2"><i class="fa-solid fa-book"></i> Library</button>
+                <button data-feature="notebook" onclick="openFeature('notebook')" class="top-nav-item hover:text-green-700 transition flex items-center gap-2"><i class="fa-regular fa-pen-to-square"></i> Notebook</button>
+            </div>
+            <button id="themeToggleBtn" onclick="toggleTheme()" class="theme-toggle-btn text-gray-600 hover:text-green-700 transition" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
+        </div>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden">
+        <aside class="w-72 bg-[#f7f5f0] border-r border-gray-200 flex flex-col h-full">
+            <div class="p-4">
+                <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Molecule Types</h3>
+                <div class="relative mb-4">
+                    <i class="fa-solid fa-search absolute left-3 top-3 text-gray-400 text-sm"></i>
+                    <input type="text" id="searchInput" placeholder="Search molecules..." class="w-full pl-9 pr-3 py-2 bg-white border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500/20 focus:border-green-500 transition">
+                </div>
+                <div class="flex gap-2 mb-4 overflow-x-auto pb-1 no-scrollbar">
+                    <button onclick="filterCategory('all')" class="cat-btn px-3 py-1 rounded-full text-xs font-medium bg-green-600 text-white whitespace-nowrap">All</button>
+                    <button onclick="filterCategory('organic')" class="cat-btn px-3 py-1 rounded-full text-xs font-medium bg-white border border-gray-200 text-gray-600 hover:bg-gray-50 whitespace-nowrap">Organic</button>
+                    <button onclick="filterCategory('inorganic')" class="cat-btn px-3 py-1 rounded-full text-xs font-medium bg-white border border-gray-200 text-gray-600 hover:bg-gray-50 whitespace-nowrap">Inorganic</button>
+                    <button onclick="filterCategory('biochem')" class="cat-btn px-3 py-1 rounded-full text-xs font-medium bg-white border border-gray-200 text-gray-600 hover:bg-gray-50 whitespace-nowrap">Bio</button>
+                </div>
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-gray-400 uppercase">Models</span>
+                    <div class="flex items-center gap-3">
+                        <span id="moleculeCount" class="text-xs text-gray-500">20 molecules</span>
+                        <button onclick="showFavorites()" class="text-xs text-green-600 hover:text-green-700 font-medium" title="Show Favorites">
+                            <i class="fa-solid fa-star"></i> Favorites
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div id="moleculeList" class="flex-1 overflow-y-auto px-3 pb-4 space-y-2"></div>
+        </aside>
+
+        <main class="flex-1 flex flex-col relative bg-[#eef2f3]">
+            <div class="absolute top-6 left-8 z-10 pointer-events-none">
+                <h2 id="mainTitle" class="text-4xl font-bold text-gray-800 serif mb-1 fade-in">Water</h2>
+                <p id="mainSubtitle" class="text-gray-500 font-medium fade-in">H₂O / Polar Inorganic Molecule</p>
+            </div>
+
+            <div class="absolute top-6 right-8 z-10 bg-yellow-100/80 backdrop-blur text-yellow-800 px-4 py-2 rounded-lg text-xs font-medium shadow-sm border border-yellow-200">
+                <i class="fa-solid fa-hand-pointer mr-1"></i> Tip: Drag to rotate. Scroll to zoom.
+            </div>
+
+            <div id="canvas-container" class="w-full h-full relative cursor-move">
+                <div id="loading-spinner" class="absolute inset-0 flex items-center justify-center bg-black/20 backdrop-blur-sm z-20 hidden">
+                    <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-green-500"></div>
+                </div>
+                <div class="absolute top-20 right-8 flex flex-col gap-2 z-10">
+                    <button onclick="toggleAutoRotate()" id="autoRotateBtn" class="glass-panel p-2 rounded-lg text-gray-600 hover:text-green-600 transition w-10 h-10 flex items-center justify-center">
+                        <i class="fa-solid fa-rotate"></i>
+                    </button>
+                    <button onclick="resetView()" class="glass-panel p-2 rounded-lg text-gray-600 hover:text-green-600 transition w-10 h-10 flex items-center justify-center" title="Reset View">
+                        <i class="fa-solid fa-compress"></i>
+                    </button>
+                    <button onclick="takeScreenshot()" class="glass-panel p-2 rounded-lg text-gray-600 hover:text-green-600 transition w-10 h-10 flex items-center justify-center" title="Screenshot">
+                        <i class="fa-solid fa-camera"></i>
+                    </button>
+                    <button onclick="toggleFullscreen()" class="glass-panel p-2 rounded-lg text-gray-600 hover:text-green-600 transition w-10 h-10 flex items-center justify-center" title="Fullscreen">
+                        <i class="fa-solid fa-expand"></i>
+                    </button>
+                </div>
+                <div class="absolute bottom-8 left-1/2 -translate-x-1/2 glass-panel px-4 py-2 rounded-full flex gap-4 z-10 shadow-lg">
+                    <button class="text-gray-500 hover:text-green-600 transition tooltip" title="Reset"><i class="fa-solid fa-rotate-left"></i></button>
+                    <button class="text-gray-500 hover:text-green-600 transition" title="Zoom In"><i class="fa-solid fa-magnifying-glass-plus"></i></button>
+                    <button class="text-gray-500 hover:text-green-600 transition" title="Zoom Out"><i class="fa-solid fa-magnifying-glass-minus"></i></button>
+                    <div class="w-px h-5 bg-gray-300 my-auto"></div>
+                    <button class="text-gray-500 hover:text-green-600 transition" title="Ball & Stick"><i class="fa-solid fa-circle-nodes"></i></button>
+                    <button class="text-gray-500 hover:text-green-600 transition" title="Space Fill"><i class="fa-solid fa-cloud"></i></button>
+                    <div class="w-px h-5 bg-gray-300 my-auto"></div>
+                    <button class="text-gray-500 hover:text-green-600 transition" title="Screenshot"><i class="fa-solid fa-camera"></i></button>
+                    <button class="text-gray-500 hover:text-green-600 transition" title="Download Data"><i class="fa-solid fa-download"></i></button>
+                </div>
+            </div>
+
+            <div class="h-auto min-h-[120px] bg-white border-t border-gray-200 p-6 grid grid-cols-3 gap-8">
+                <div>
+                    <h4 class="text-xs font-bold text-gray-400 uppercase mb-2">Function & Properties</h4>
+                    <p id="funcDesc" class="text-sm text-gray-600 leading-relaxed">Essential for all known forms of life. Acts as a universal solvent due to its polarity.</p>
+                </div>
+                <div class="flex gap-4">
+                    <div class="bg-gray-50 p-3 rounded-lg border border-gray-100 flex-1">
+                        <span class="block text-xs text-gray-400 mb-1">Molar Mass</span>
+                        <span id="molarMass" class="text-lg font-serif font-semibold text-gray-800">18.015 g/mol</span>
+                    </div>
+                    <div class="bg-gray-50 p-3 rounded-lg border border-gray-100 flex-1">
+                        <span class="block text-xs text-gray-400 mb-1">Bond Angle</span>
+                        <span id="bondAngle" class="text-lg font-serif font-semibold text-gray-800">104.5°</span>
+                    </div>
+                </div>
+                <div>
+                    <h4 class="text-xs font-bold text-gray-400 uppercase mb-2">Composition</h4>
+                    <div id="compositionTags" class="flex flex-wrap gap-2"></div>
+                    <p id="compositionHint" class="mt-2 text-xs text-gray-400">Click an element to find related molecules.</p>
+                </div>
+            </div>
+        </main>
+
+        <aside class="w-80 bg-white border-l border-gray-200 flex flex-col h-full overflow-y-auto">
+            <div id="defaultRightSidebar">
+                <div class="p-5 border-b border-gray-100">
+                    <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4">Structure Details</h3>
+                    <div class="flex items-center gap-3 mb-4">
+                        <div class="w-10 h-10 rounded bg-purple-50 flex items-center justify-center text-purple-600">
+                            <i class="fa-solid fa-atom"></i>
+                        </div>
+                        <div>
+                            <h4 id="detailName" class="font-bold text-gray-800">Oxygen Atom</h4>
+                            <p class="text-xs text-gray-500">Central Atom</p>
+                        </div>
+                    </div>
+                <div class="space-y-3">
+                    <div class="flex justify-between text-sm border-b border-gray-50 pb-2">
+                        <span class="text-gray-500">Type</span>
+                        <span id="detailType" class="font-medium text-gray-800">Non-metal</span>
+                    </div>
+                    <div class="flex justify-between text-sm border-b border-gray-50 pb-2">
+                        <span class="text-gray-500">Atomic Mass</span>
+                        <span id="detailMass" class="font-medium text-gray-800">15.999 u</span>
+                    </div>
+                    <div class="flex justify-between text-sm border-b border-gray-50 pb-2">
+                        <span class="text-gray-500">Electronegativity</span>
+                        <span id="detailEN" class="font-medium text-gray-800">3.44 (Pauling)</span>
+                    </div>
+                </div>
+                <button class="w-full mt-4 py-2 bg-green-50 text-green-700 rounded-lg text-sm font-medium hover:bg-green-100 transition">Show Electron Cloud</button>
+            </div>
+
+            <div class="p-5">
+                <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4">Knowledge Base</h3>
+                <p id="knowledgeBase" class="text-sm text-gray-600 leading-relaxed mb-4">
+                    Water is a polar inorganic compound that is at room temperature a tasteless and odorless liquid. It is the simplest hydrogen chalcogenide.
+                </p>
+                <div class="space-y-3">
+                    <div class="bg-gray-50 p-3 rounded-lg">
+                        <h5 class="text-xs font-bold text-gray-700 mb-1">Hydrogen Bond</h5>
+                        <p class="text-xs text-gray-500">Strong intermolecular force causing high boiling point.</p>
+                    </div>
+                    <div class="bg-gray-50 p-3 rounded-lg">
+                        <h5 class="text-xs font-bold text-gray-700 mb-1">Polarity</h5>
+                        <p class="text-xs text-gray-500">Uneven charge distribution allows dissolution of salts.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-5 mt-auto bg-gray-50 border-t border-gray-200">
+                <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Quick Facts</h3>
+                <ul class="space-y-2 text-sm text-gray-600">
+                    <li class="flex items-start gap-2">
+                        <i class="fa-solid fa-check text-green-500 mt-1 text-xs"></i>
+                        <span>Covers 71% of Earth's surface</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <i class="fa-solid fa-check text-green-500 mt-1 text-xs"></i>
+                        <span>Expands when frozen (anomalous)</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+            <div id="featurePanel" class="hidden flex flex-col h-full overflow-y-auto">
+                <div class="p-5 border-b border-gray-100 flex items-center justify-between">
+                    <div>
+                        <h3 id="featureTitle" class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Feature</h3>
+                        <p id="featureSubtitle" class="text-sm text-gray-800"></p>
+                    </div>
+                    <button onclick="closeFeature()" class="text-gray-500 hover:text-green-600 transition"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div id="featureContent" class="p-5 space-y-4"></div>
+            </div>
+        </aside>
+    </div>
+
+    <script src="js/main.js"></script>
+</body>
+</html>
